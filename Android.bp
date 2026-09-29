@@ -167,6 +167,7 @@ android_library {
     ],
     static_libs: [
         "dynamiccolors",
+        "tallytokens",
         "LauncherPluginLib",
         "launcher_log_protos_lite",
         "androidx-constraintlayout_constraintlayout",
