@@ -332,6 +332,16 @@ constructor(
                     ),
             )
 
+    // Tally: the ring round the card, just outside its edge, while Recents is settled.
+    private val tallyCardOutline: BorderAnimator =
+        createSimpleBorderAnimator(
+            TaskCornerRadius.get(context).toInt(),
+            context.resources.getDimensionPixelSize(R.dimen.tally_recents_card_outline_width),
+            { getThumbnailBounds(it) },
+            this,
+            context.getColor(R.color.tally_outline_variant),
+        )
+
     private val rootViewDisplayId: Int
         get() = rootView.display?.displayId ?: Display.DEFAULT_DISPLAY
 
@@ -555,6 +565,7 @@ constructor(
             setTaskDismissButtonVisibility(visible = field && isHovered)
 
             taskContentViews.forEach { taskContentView -> taskContentView.borderEnabled = value }
+            tallyCardOutline.setBorderVisibility(visible = field, animated = true)
         }
 
     /**
@@ -744,6 +755,7 @@ constructor(
 
     override fun draw(canvas: Canvas) {
         // Draw border first so any child views outside of the thumbnail bounds are drawn above it.
+        tallyCardOutline.drawBorder(canvas)
         focusBorderAnimator.drawBorder(canvas)
         hoverBorderAnimator.drawBorder(canvas)
         super.draw(canvas)
