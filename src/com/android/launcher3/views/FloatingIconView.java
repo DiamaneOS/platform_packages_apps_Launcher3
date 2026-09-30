@@ -60,6 +60,7 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.popup.SystemShortcut;
 import com.android.launcher3.shortcuts.DeepShortcutView;
+import com.android.launcher3.tally.motion.TallyWindowClip;
 import com.android.launcher3.util.AsyncView;
 
 import java.util.function.Supplier;
@@ -111,6 +112,9 @@ public class FloatingIconView extends FrameLayout implements
     private Runnable mFastFinishRunnable;
 
     private float mIconOffsetY;
+
+    // DiamaneOS Tally: while set, nothing is drawn outside the window (setWindowClip).
+    private final TallyWindowClip mTallyClip = new TallyWindowClip();
 
     public FloatingIconView(Context context) {
         this(context, null);
@@ -181,6 +185,11 @@ public class FloatingIconView extends FrameLayout implements
                 view.setAlpha(1 - Math.min(1f, mapToRange(progress, 0, 0.15f, 0, 1, LINEAR)));
             });
         }
+    }
+
+    /** DiamaneOS Tally: draws this view only inside its window (TallyWindowClip#set). */
+    public void setWindowClip(@Nullable RectF windowRect, float windowRadius) {
+        mTallyClip.set(this, windowRect, windowRadius);
     }
 
     /**
@@ -482,10 +491,12 @@ public class FloatingIconView extends FrameLayout implements
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        int count = mTallyClip.clip(canvas);
         super.dispatchDraw(canvas);
         if (mBadge != null) {
             mBadge.draw(canvas);
         }
+        TallyWindowClip.restore(canvas, count);
     }
 
     /**
@@ -746,6 +757,7 @@ public class FloatingIconView extends FrameLayout implements
         mIconOffsetY = 0;
         mMatchVisibilityView = null;
         mFadeOutView = null;
+        mTallyClip.reset();
     }
 
     private static class IconLoadResult {
