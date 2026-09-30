@@ -27,6 +27,7 @@ import com.android.launcher3.Utilities.getIconSizeWithOverlap
 import com.android.launcher3.Utilities.getNormalizedIconDrawablePadding
 import com.android.launcher3.responsive.CalculatedCellSpec
 import com.android.launcher3.responsive.CalculatedResponsiveSpec
+import com.android.launcher3.tally.home.TallyHomeLayout
 import com.android.launcher3.testing.shared.ResourceUtils
 import com.android.launcher3.util.CellContentDimensions
 import com.android.launcher3.util.IconSizeSteps
@@ -294,8 +295,14 @@ data class WorkspaceProfile(
                 )
 
             val iconDrawablePaddingOriginalPx = responsiveWorkspaceCellSpec.iconDrawablePadding
-            var iconTextSizePx = responsiveWorkspaceCellSpec.iconTextSize
-            var iconSizePx = responsiveWorkspaceCellSpec.iconSize
+            // DiamaneOS Tally: Home keys and names on an upright phone follow TallyHomeLayout.
+            val isTallyHome = TallyHomeLayout.appliesTo(deviceProperties, isVerticalLayout, inv.isFixedLandscape)
+            var iconTextSizePx =
+                if (isTallyHome) TallyHomeLayout.labelTextSizePx(res)
+                else responsiveWorkspaceCellSpec.iconTextSize
+            var iconSizePx =
+                TallyHomeLayout.homeIconSizePx(res, deviceProperties, inv, isVerticalLayout)
+                    ?: responsiveWorkspaceCellSpec.iconSize
             val cellWidthPx = responsiveWorkspaceWidthSpec.cellSizePx
             var cellHeightPx = responsiveWorkspaceHeightSpec.cellSizePx
             var maxIconTextLineCount = responsiveWorkspaceCellSpec.iconTextMaxLineCount
@@ -332,7 +339,7 @@ data class WorkspaceProfile(
             iconTextSizePx = cellContentDimensions.iconTextSizePx
             maxIconTextLineCount = cellContentDimensions.maxLineCount
 
-            val cellYPaddingPx =
+            var cellYPaddingPx =
                 if (isVerticalLayout) {
                     max(0, cellSize.y - getIconSizeWithOverlap(iconSizePx)) / 2
                 } else {
@@ -345,8 +352,30 @@ data class WorkspaceProfile(
                 if (deviceProperties.isTwoPanels) cellLayoutBorderSpacePx.x / 2
                 else res.getDimensionPixelSize(R.dimen.cell_layout_padding)
 
-            val workspaceTopPadding = responsiveWorkspaceHeightSpec.startPaddingPx
-            val workspaceBottomPadding = responsiveWorkspaceHeightSpec.endPaddingPx
+            // DiamaneOS Tally: place the workspace grid on Home's spacing rhythm.
+            val tallyHotseatBarSizePx =
+                calculateHotseatBarSizePx(
+                    iconSizePx = iconSizePx,
+                    isVerticalLayout = isVerticalLayout,
+                    hotseatProfile = hotseatProfile,
+                    hotseatBarBottomSpacePx = hotseatProfile.barBottomSpacePx,
+                    hotseatQsbSpace = hotseatProfile.qsbSpace,
+                    isQsbInline = isQsbInline,
+                )
+            val tallyPaddings =
+                TallyHomeLayout.workspacePaddingsPx(
+                    res = res,
+                    properties = deviceProperties,
+                    isVerticalLayout = isVerticalLayout,
+                    inv = inv,
+                    edgeMarginPx = if (isScalableGrid) 0 else edgeMarginPx,
+                    hotseatBarSizePx = tallyHotseatBarSizePx,
+                    pageIndicatorPx = 0,
+                )
+            val workspaceTopPadding =
+                tallyPaddings?.get(0) ?: responsiveWorkspaceHeightSpec.startPaddingPx
+            val workspaceBottomPadding =
+                tallyPaddings?.get(1) ?: responsiveWorkspaceHeightSpec.endPaddingPx
             val desiredWorkspaceHorizontalMarginPx = responsiveWorkspaceWidthSpec.startPaddingPx
             val noInsetWorkspacePadding =
                 createWorkspacePadding(
@@ -391,6 +420,11 @@ data class WorkspaceProfile(
                             workspacePadding.bottom + workspacePadding.top,
                         ),
                 )
+
+            if (isTallyHome && cellSize.y > 0) {
+                cellHeightPx = cellSize.y
+                cellYPaddingPx = max(0, (cellHeightPx - cellContentHeight)) / 2
+            }
 
             // Update widget padding:
             val minSpacing: Float = ResourceUtils.pxFromDp(MIN_WIDGET_PADDING_DP, metrics).toFloat()
