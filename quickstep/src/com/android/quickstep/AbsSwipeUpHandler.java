@@ -154,6 +154,9 @@ import com.android.mechanics.view.ViewMotionValue;
 import com.android.quickstep.GestureState.GestureEndTarget;
 import com.android.quickstep.RemoteTargetGluer.RemoteTargetHandle;
 import com.android.quickstep.fallback.RecentsStateUtilsKt;
+import com.android.quickstep.tally.motion.TallySpring;
+import com.android.quickstep.tally.motion.TallySwipeStart;
+import com.android.quickstep.tally.motion.TallySwipeWindow;
 import com.android.quickstep.util.ActiveGestureErrorDetector;
 import com.android.quickstep.util.ActiveGestureLog;
 import com.android.quickstep.util.ActiveGestureProtoLogProxy;
@@ -169,6 +172,7 @@ import com.android.quickstep.util.SurfaceTransaction;
 import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.SwipePipToHomeAnimator;
 import com.android.quickstep.util.TaskViewSimulator;
+import com.android.quickstep.util.TransformParams;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
 import com.android.quickstep.views.TaskContainer;
@@ -376,6 +380,9 @@ public abstract class AbsSwipeUpHandler<
     private boolean mHasMotionEverBeenPaused;
 
     private boolean mContinuingLastGesture;
+    // DiamaneOS Tally: the window following the finger in this gesture, or null for stock's.
+    @Nullable
+    protected TallySwipeWindow mTallySwipe;
 
     // Cache of recently-updated task snapshots, mapping task id to ThumbnailData
     private HashMap<Integer, ThumbnailData> mTaskSnapshotCache = new HashMap<>();
@@ -924,6 +931,16 @@ public abstract class AbsSwipeUpHandler<
         mAnimationFactory.setRecentsAttachedToAppWindow(
                 recentsAttachedToAppWindow, animate, updateRunningTaskAlpha);
 
+        if (mTallySwipe != null) {
+            // DiamaneOS Tally: the window settles into its card (or back to the finger) on the
+            // stone spring, reapplying its transform each frame through the attach animation.
+            mTallySwipe.setAttached(recentsAttachedToAppWindow, animate);
+            if (!animate) {
+                applyScrollAndTransform();
+            }
+            return;
+        }
+
         // Reapply window transform throughout the attach animation, as the animation affects how
         // much the window is bound by overscroll (vs moving freely).
         if (animate) {
@@ -1145,6 +1162,7 @@ public abstract class AbsSwipeUpHandler<
             dp.updateInsets(targets.homeContentInsets);
             initTransitionEndpoints(dp);
         }
+        maybeStartTallySwipe(targets, forDesktop);
 
         // Notify when the animation starts
         if (!mRecentsAnimationStartCallbacks.isEmpty()) {
@@ -1158,6 +1176,44 @@ public abstract class AbsSwipeUpHandler<
         mStateCallback.runOnceAtState(STATE_APP_CONTROLLER_RECEIVED | STATE_GESTURE_STARTED,
                 this::startInterceptingTouchesForGesture);
         mStateCallback.setStateOnUiThread(STATE_APP_CONTROLLER_RECEIVED);
+    }
+
+    /**
+     * DiamaneOS Tally: whether this handler's gestures may take Tally's motion (Launcher's own
+     * Recents, while a third-party launcher's keeps stock's).
+     */
+    protected boolean canUseTallyMotion() {
+        return false;
+    }
+
+    /** DiamaneOS Tally: the window follows the finger where Tally's swipe up applies. */
+    private void maybeStartTallySwipe(RecentsAnimationTargets targets, boolean forDesktop) {
+        if (mTallySwipe != null) {
+            mTallySwipe.cancel();
+            mTallySwipe = null;
+        }
+        if (!canUseTallyMotion()) {
+            return;
+        }
+        mTallySwipe = TallySwipeStart.start(mContext, targets, forDesktop, mDp,
+                mRemoteTargetHandles, mIsSwipeForSplit, mContinuingLastGesture, mDeviceState,
+                mGestureState, () -> {
+                    if (mRunningWindowAnim == null || mRunningWindowAnim.length == 0) {
+                        applyScrollAndTransform();
+                    }
+                });
+    }
+
+    @Override
+    protected boolean isTallySwipe() {
+        return mTallySwipe != null;
+    }
+
+    @Override
+    protected void overrideTallyStartRect(RectF windowRect) {
+        if (mTallySwipe != null) {
+            windowRect.set(mTallySwipe.getCurrent().getRect());
+        }
     }
 
     @Override
@@ -1909,11 +1965,21 @@ public abstract class AbsSwipeUpHandler<
         } else {
             onPageTransitionEnd.run();
         }
+        final float animStartShift;
+        if (mTallySwipe != null && endTarget == LAST_TASK) {
+            // DiamaneOS Tally: back to the app on the slab spring with the finger's velocity.
+            TallySpring.Move move = mTallySwipe.returnMove(velocityPxPerMs);
+            duration = move.getMillis();
+            interpolator = TallySwipeWindow.curve(move);
+            animStartShift = currentShift;
+        } else {
+            animStartShift = startShift;
+        }
         long finalDuration = duration;
         Interpolator finalInterpolator = interpolator;
         runOnRecentsAnimationStart(() -> {
-            animateGestureEnd(
-                startShift, endShift, finalDuration, finalInterpolator, endTarget, velocityPxPerMs);
+            animateGestureEnd(animStartShift, endShift, finalDuration, finalInterpolator, endTarget,
+                    velocityPxPerMs);
         });
     }
 
@@ -2231,6 +2297,10 @@ public abstract class AbsSwipeUpHandler<
         } else {
             AnimatorSet animatorSet = new AnimatorSet();
             ValueAnimator windowAnim = mCurrentShift.animateToValue(start, end);
+            if (mTallySwipe != null && target != LAST_TASK) {
+                // DiamaneOS Tally: the window finishes settling into its card with this animation.
+                mTallySwipe.finishInCard(windowAnim);
+            }
             windowAnim.addUpdateListener(valueAnimator -> {
                 computeRecentsScrollIfInvisible();
             });
@@ -2624,6 +2694,9 @@ public abstract class AbsSwipeUpHandler<
         }
         mInputConsumerProxy.unregisterOnTouchDownCallback();
         endRunningWindowAnim(false /* cancel */);
+        if (mTallySwipe != null) {
+            mTallySwipe.cancel();
+        }
 
         if (mGestureEndCallback != null) {
             mGestureEndCallback.run();
@@ -3268,7 +3341,17 @@ public abstract class AbsSwipeUpHandler<
                 if (setRecentsScroll) {
                     taskViewSimulator.setScroll(scrollOffset);
                 }
-                taskViewSimulator.apply(remoteHandle.getTransformParams());
+                TransformParams transformParams = remoteHandle.getTransformParams();
+                if (mTallySwipe != null) {
+                    // DiamaneOS Tally: the window follows the finger (TallySwipeWindow).
+                    if (taskViewSimulator.compute(transformParams)) {
+                        mTallySwipe.setFinger(mCurrentShift.value * mTransitionDragLength,
+                                scrollOffset);
+                        mTallySwipe.apply(taskViewSimulator, transformParams);
+                    }
+                    continue;
+                }
+                taskViewSimulator.apply(transformParams);
             }
         }
     }
