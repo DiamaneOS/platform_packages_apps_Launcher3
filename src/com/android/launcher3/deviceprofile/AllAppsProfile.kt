@@ -28,6 +28,7 @@ import com.android.launcher3.Utilities.getNormalizedIconDrawablePadding
 import com.android.launcher3.deviceprofile.parser.DisplayOptionSpec
 import com.android.launcher3.responsive.CalculatedCellSpec
 import com.android.launcher3.responsive.CalculatedResponsiveSpec
+import com.android.launcher3.tally.home.TallyHomeLayout
 import com.android.launcher3.util.CellContentDimensions
 import com.android.launcher3.util.IconSizeSteps
 import kotlin.math.max
@@ -105,8 +106,15 @@ data class AllAppsProfile(
             displayOptionSpec: DisplayOptionSpec,
             allAppsTopPadding: Int,
         ): AllAppsProfile {
-            var allAppsIconSizePx = responsiveAllAppsCellSpec.iconSize
-            var allAppsIconTextSizePx: Float = responsiveAllAppsCellSpec.iconTextSize.toFloat()
+            // DiamaneOS Tally: All apps keys, names and rows on an upright phone.
+            val isTallyAllApps =
+                TallyHomeLayout.appliesTo(deviceProperties, isVerticalBarLayout, inv.isFixedLandscape)
+            var allAppsIconSizePx =
+                if (isTallyAllApps) TallyHomeLayout.allAppsIconSizePx(res)
+                else responsiveAllAppsCellSpec.iconSize
+            var allAppsIconTextSizePx: Float =
+                if (isTallyAllApps) TallyHomeLayout.labelTextSizePx(res).toFloat()
+                else responsiveAllAppsCellSpec.iconTextSize.toFloat()
             var allAppsIconDrawablePaddingPx =
                 getNormalizedIconDrawablePadding(
                     allAppsIconSizePx,
@@ -115,7 +123,9 @@ data class AllAppsProfile(
             var maxAllAppsTextLineCount = responsiveAllAppsCellSpec.iconTextMaxLineCount
             val allAppsBorderSpacePx =
                 Point(responsiveAllAppsWidthSpec.gutterPx, responsiveAllAppsHeightSpec.gutterPx)
-            var allAppsCellHeightPx = responsiveAllAppsHeightSpec.cellSizePx
+            var allAppsCellHeightPx =
+                if (isTallyAllApps) TallyHomeLayout.allAppsCellHeightPx(res)
+                else responsiveAllAppsHeightSpec.cellSizePx
             var allAppsCellWidthPx = responsiveAllAppsWidthSpec.cellSizePx
 
             // Reduce the size of the app icon if it doesn't fit

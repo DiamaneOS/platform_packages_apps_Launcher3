@@ -26,6 +26,7 @@ import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_TWO_PANEL
 import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_TWO_PANEL_PORTRAIT
 import com.android.launcher3.responsive.CalculatedCellSpec
 import com.android.launcher3.responsive.CalculatedHotseatSpec
+import com.android.launcher3.tally.home.TallyHomeLayout
 import kotlin.math.max
 
 /**
@@ -110,7 +111,9 @@ data class HotseatProfileInitialValues(
                 val canQsbInline =
                     if (deviceProperties.isTwoPanels) twoPanelCanInline else tabletInlineQsb
 
-                qsbHeight = res.getDimensionPixelSize(R.dimen.qsb_widget_height)
+                // DiamaneOS Tally: no room for Home's search slot once it is taken off Home.
+                qsbHeight =
+                    TallyHomeLayout.hotseatQsbHeightPx(res, deviceProperties, inv, isVerticalBarLayout)
                 isQsbInline = (inv.inlineQsb[typeIndex] && canQsbInline) || inv.isFixedLandscape
                 qsbShadowHeight = res.getDimensionPixelSize(R.dimen.qsb_shadow_height)
                 qsbSpace = responsiveHotseatSpec.hotseatQsbSpace
@@ -146,7 +149,13 @@ data class HotseatProfileInitialValues(
                     )
                 else res.getDimensionPixelSize(R.dimen.spring_loaded_hotseat_top_margin)
 
-            val hotseatBarBottomSpace: Int = responsiveHotseatSpec.edgePadding
+            // DiamaneOS Tally: place the dock's keys and search slot on Home's spacing rhythm.
+            val tallyDock =
+                TallyHomeLayout.hotseatSpacesPx(res, deviceProperties, inv, isVerticalBarLayout)
+            if (tallyDock != null) {
+                qsbSpace = tallyDock[0]
+            }
+            val hotseatBarBottomSpace: Int = tallyDock?.get(1) ?: responsiveHotseatSpec.edgePadding
 
             var barBottomSpacePx = 0
             // Have a little space between the inset and the QSB
@@ -194,7 +203,13 @@ data class HotseatProfileInitialValues(
                 qsbSpace = qsbSpace,
                 barSizePx =
                     calculateHotseatBarSizePx(
-                        hotseatIconSizePx = responsiveWorkspaceCellSpec.iconSize,
+                        hotseatIconSizePx =
+                            TallyHomeLayout.homeIconSizePx(
+                                res,
+                                deviceProperties,
+                                inv,
+                                isVerticalBarLayout,
+                            ) ?: responsiveWorkspaceCellSpec.iconSize,
                         barEdgePaddingPx = 0,
                         isVerticalBarLayout = isVerticalBarLayout,
                         barWorkspaceSpacePx = 0,

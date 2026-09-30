@@ -18,6 +18,7 @@ package com.android.launcher3.dragndrop
 
 import android.view.View
 import com.android.launcher3.AbstractFloatingView
+import com.android.launcher3.Launcher
 import com.android.launcher3.R
 import com.android.launcher3.UndoDeleteController
 import com.android.launcher3.apppairs.AppPairIcon
@@ -31,6 +32,7 @@ import com.android.launcher3.logging.StatsLogManager.LauncherEvent
 import com.android.launcher3.model.data.CollectionInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
+import com.android.launcher3.tally.home.TallyHomeRemoval
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.Snackbar
@@ -137,6 +139,8 @@ constructor(
 
     /** Completes a delete operation for [item] */
     fun completeDelete(item: ItemInfo, reason: String) {
+        // DiamaneOS Tally: removing Home's tallies band or search slot turns its setting off.
+        if (activityContext is Launcher && TallyHomeRemoval.remove(activityContext, item)) return
         if (item.isFileSystemItem() && HomeScreenFilesUtils.isTrashingEnabled()) {
             onDeleteCompleteForHomeScreenFile(item)
             return
