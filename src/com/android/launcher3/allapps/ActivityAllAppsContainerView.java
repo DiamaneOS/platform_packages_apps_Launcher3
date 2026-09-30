@@ -89,6 +89,7 @@ import com.android.launcher3.recyclerview.AllAppsRecyclerViewPool;
 import com.android.launcher3.util.BlurBackgroundHelper;
 import com.android.launcher3.util.DefaultsValueProvider;
 import com.android.launcher3.tally.allapps.TallyLetterRail;
+import com.android.launcher3.tally.home.TallyHomeLayout;
 import com.android.launcher3.util.ItemInfoMatcher;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.ViewEx;
@@ -181,6 +182,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private float[] mBottomSheetCornerRadii;
     private ScrimView mScrimView;
     private int mHeaderColor;
+    // DiamaneOS Tally: on an upright phone the sheet is the theme's background, opaque.
+    private boolean mTallySheet;
+    private int mTallySheetColor;
     private int mTabsProtectionAlpha;
     @Nullable private AllAppsTransitionController mAllAppsTransitionController;
     private final int mFloatingSearchBarTotalHeight;
@@ -341,6 +345,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             View bottomSheetHandle = findViewById(R.id.bottom_sheet_handle);
             bottomSheetHandle.setVisibility(GONE);
         }
+
+        mTallySheetColor = getContext().getColor(R.color.tally_background);
 
         mSearchUiManager.initializeSearch(this);
         if (useModelRepositoryBinding()) {
@@ -905,6 +911,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     int getBackgroundColor() {
+        if (mTallySheet) {
+            return mTallySheetColor;
+        }
         return BlurBackgroundHelper.Companion.getBlurPanelColor(mActivityContext.asContext(),
                 isBackgroundBlurEnabled());
     }
@@ -1260,6 +1269,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     public void setInsets(Rect insets) {
         mInsets.set(insets);
         DeviceProfile grid = mActivityContext.getDeviceProfile();
+
+        // DiamaneOS Tally: on an upright phone the sheet has the shell's 20 dp corners.
+        mTallySheet = TallyHomeLayout.appliesTo(grid);
+        Arrays.fill(mBottomSheetCornerRadii, 0, 4, mTallySheet
+                ? getResources().getDimension(R.dimen.tally_radius_l)
+                : Themes.getDialogCornerRadius(getContext()));
 
         applyAdapterSideAndBottomPaddings(grid);
 
