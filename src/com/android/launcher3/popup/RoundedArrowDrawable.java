@@ -38,7 +38,7 @@ import android.graphics.drawable.Drawable;
  */
 public class RoundedArrowDrawable extends Drawable {
 
-    private final Path mPath;
+    protected final Path mPath;
     private final Paint mPaint;
 
     /**

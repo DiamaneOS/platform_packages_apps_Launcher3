@@ -57,6 +57,7 @@ import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.shortcuts.DeepShortcutView;
 import com.android.launcher3.util.BlurBackgroundHelper;
 import com.android.launcher3.util.DefaultsValueProvider;
+import com.android.launcher3.tally.popup.TallyArrowDrawable;
 import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
@@ -383,7 +384,7 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
 
     protected void updateArrowColor() {
         if (!Gravity.isVertical(mGravity)) {
-            mArrow.setBackground(new RoundedArrowDrawable(
+            mArrow.setBackground(new TallyArrowDrawable(
                     mArrowWidth, mArrowHeight, mArrowPointRadius,
                     mOutlineRadius, getMeasuredWidth(), getMeasuredHeight(),
                     mArrowOffsetHorizontal, -mArrowOffsetVertical,
@@ -392,7 +393,8 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
                             .isBlurEnabled() && enableBlurForComposeMenus()
                             ? BlurBackgroundHelper.Companion.getBlurPanelColorWithSE0(
                             mActivityContext.asContext(), true)
-                            : mArrowColor));
+                            : mArrowColor, getArrowEdgeWidth(),
+                    getContext().getColor(R.color.tally_outline_variant)));
             setElevation(mElevation);
             mArrow.setElevation(mElevation);
         }
@@ -417,6 +419,21 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
         if (!mEnablePopupAnimation && mOpenCloseAnimator != null) {
             mOpenCloseAnimator.end();
         }
+    }
+
+    /**
+     * DiamaneOS Tally: the width of the popup's edge that its arrow carries on, or 0 for none.
+     */
+    protected float getArrowEdgeWidth() {
+        return 0;
+    }
+
+    /**
+     * DiamaneOS Tally: whether the popup may open above its target when there is room. If not, it
+     * opens below it.
+     */
+    protected boolean canOpenAboveTarget() {
+        return true;
     }
 
     /**
@@ -505,7 +522,7 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
         // Open above icon if there is room.
         int iconHeight = mTempRect.height();
         int y = mTempRect.top - height;
-        mIsAboveIcon = (maxHeightPx == 0 ? y
+        mIsAboveIcon = canOpenAboveTarget() && (maxHeightPx == 0 ? y
                 : (mTempRect.top - maxHeightPx)) > dragLayer.getTop() + insets.top;
         if (!mIsAboveIcon) {
             y = mTempRect.top + iconHeight + extraVerticalSpace;
