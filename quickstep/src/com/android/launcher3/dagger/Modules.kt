@@ -67,6 +67,7 @@ import com.android.launcher3.secondarydisplay.SecondaryDisplayQuickstepDelegateI
 import com.android.launcher3.splitscreen.SplitShortcut
 import com.android.launcher3.testing.TestInformationHandler
 import com.android.launcher3.uioverrides.SystemApiWrapper
+import com.android.launcher3.uioverrides.SystemLocalColorExtractor
 import com.android.launcher3.uioverrides.plugins.PluginManagerWrapperImpl
 import com.android.launcher3.util.ApiWrapper
 import com.android.launcher3.util.BlurBackgroundHelper
@@ -82,6 +83,7 @@ import com.android.launcher3.util.WindowBlurStateConstants
 import com.android.launcher3.util.window.RefreshRateTracker
 import com.android.launcher3.util.window.WindowManagerProxy
 import com.android.launcher3.views.ActivityContext
+import com.android.launcher3.widget.LocalColorExtractor
 import com.android.quickstep.AspectRatioSystemShortcut
 import com.android.quickstep.AutomationRepositoryImpl
 import com.android.quickstep.DesktopShortcut
@@ -192,6 +194,10 @@ abstract class ApiWrapperModule {
     ): TestInformationHandler
 
     @Binds abstract fun bindDisplayController(impl: DisplayControllerImpl): DisplayController
+
+    // DiamaneOS: Wallpaper & style's Home preview shows the colours it previews
+    @Binds
+    abstract fun bindLocalColorExtractor(impl: SystemLocalColorExtractor): LocalColorExtractor
 
     companion object {
         @Provides
