@@ -78,6 +78,7 @@ import com.android.launcher3.testing.shared.TestProtocol;
 import com.android.launcher3.util.ApiWrapper;
 import com.android.launcher3.util.LooperExecutor;
 import com.android.launcher3.util.Preconditions;
+import com.android.launcher3.tally.moments.MomentsHome;
 import com.android.launcher3.util.SettingsCache;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.RecyclerViewFastScroller;
@@ -217,6 +218,10 @@ public class PrivateProfileManager extends UserProfileManager {
 
     /** Whether private profile should be hidden on Launcher. */
     public boolean isPrivateSpaceHidden() {
+        // Moments shows only the user's chosen apps: no private space while it is on.
+        if (MomentsHome.isActive()) {
+            return true;
+        }
         int state = getCurrentState();
         // Recreated views (e.g. on theme change) are populated before reset() sets the state
         boolean disabled = state == STATE_DISABLED || (state == STATE_UNKNOWN
