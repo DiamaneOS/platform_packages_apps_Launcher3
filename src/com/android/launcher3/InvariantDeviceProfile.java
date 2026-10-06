@@ -62,6 +62,7 @@ import com.android.launcher3.display.LauncherDisplayInfo;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.logging.FileLog;
 import com.android.launcher3.model.DeviceGridState;
+import com.android.launcher3.tally.home.TallyHomeLayout;
 import com.android.launcher3.testing.shared.ResourceUtils;
 import com.android.launcher3.util.DaggerSingletonObject;
 import com.android.launcher3.util.DaggerSingletonTracker;
@@ -272,7 +273,8 @@ public class InvariantDeviceProfile {
         LauncherDisplayInfo displayInfo = mDisplayController.getInfo();
         DisplayOption displayOption = parseWeightedPredefinedDisplayOption(
                 displayInfo,
-                gridName,
+                // DiamaneOS Tally: a phone with no grid chosen yet starts on Tally's 4 x 4 grid.
+                TallyHomeLayout.startingGridName(gridName, displayInfo.getDeviceType()),
                 mPrefs.get(FIXED_LANDSCAPE_MODE),
                 // Filter out options that don't have the same number of columns as the grid
                 new DeviceGridState(mPrefs).getColumns()
@@ -305,6 +307,8 @@ public class InvariantDeviceProfile {
 
     private void initGridForDisplayOption(
             LauncherDisplayInfo displayInfo, DisplayOption displayOption) {
+        // DiamaneOS Tally: Home's keys, names and dock spacing on an upright phone.
+        TallyHomeLayout.applyToDisplayOption(displayInfo, displayOption);
         Context context = displayInfo.context;
         enableTwoLinesInAllApps = isTwoLinesInAllAppsSupported(context)
                 && mPrefs.get(ENABLE_TWOLINE_ALLAPPS_TOGGLE);
