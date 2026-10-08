@@ -108,6 +108,7 @@ import com.android.launcher3.popup.Poppable;
 import com.android.launcher3.popup.PoppableType;
 import com.android.launcher3.search.StringMatcherUtility;
 import com.android.launcher3.tally.keycap.TallyKeycap;
+import com.android.launcher3.tally.keycap.TallyKeycapDrawing;
 import com.android.launcher3.tally.keycap.TallyKeycapLed;
 import com.android.launcher3.tally.lamp.TallyLampState;
 import com.android.launcher3.tally.live.TallyLiveRepository;
@@ -147,6 +148,8 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     public static final int DISPLAY_PREDICTION_ROW = 8;
     public static final int DISPLAY_SEARCH_RESULT_APP_ROW = 9;
     public static final int DISPLAY_SEARCH_RESULT_INLINE = 10;
+    /** DiamaneOS Tally: a shortcut in an app's long-press menu (attrs' shortcut_popup). */
+    private static final int TALLY_DISPLAY_SHORTCUT_POPUP = 4;
 
     private static final float MIN_LETTER_SPACING = -0.05f;
     private static final int MAX_SEARCH_LOOP_COUNT = 20;
@@ -708,8 +711,14 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     }
 
     protected boolean shouldUseTheme() {
+        // DiamaneOS Tally: every key follows the icon style, All apps, search and an app's
+        // shortcuts in its long-press menu included, so a themed Home and All apps show the same
+        // keys (stock themes Home, folders and the taskbar only).
         return mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
-                || mDisplay == DISPLAY_TASKBAR;
+                || mDisplay == DISPLAY_TASKBAR || mDisplay == DISPLAY_ALL_APPS
+                || mDisplay == DISPLAY_SEARCH_RESULT || mDisplay == DISPLAY_SEARCH_RESULT_SMALL
+                || mDisplay == DISPLAY_PREDICTION_ROW || mDisplay == DISPLAY_SEARCH_RESULT_APP_ROW
+                || mDisplay == TALLY_DISPLAY_SHORTCUT_POPUP;
     }
 
     /**
@@ -977,7 +986,8 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
      * @param canvas The canvas to draw to.
      */
     protected void drawDotIfNecessary(Canvas canvas) {
-        drawTallyKeycapIfNecessary(canvas);
+        TallyKeycapDrawing.drawIfNecessary(this, canvas, mTallyKeycap, mIcon, mIsIconVisible,
+                mTallyKeycapBounds, mTallyThemeManager);
         if (mTallyKeycap != null) {
             // DiamaneOS Tally: a keycap's LED (drawn with its relief) takes the dot's place.
             return;
@@ -993,47 +1003,12 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
     }
 
-    /**
-     * Draws the keycap's relief over the icon just drawn, and moves a key that is being pressed or
-     * let go (DiamaneOS Tally).
-     */
-    private void drawTallyKeycapIfNecessary(Canvas canvas) {
-        if (mTallyKeycap == null || mIcon == null || !mIsIconVisible
-                || mIcon.getDelegate() instanceof PreloadIconDelegate) {
-            return;
-        }
-        getIconBounds(mTallyKeycapBounds);
-        float drawnScale = FastBitmapDrawable.SCALE.get(mIcon);
-        final int scrollX = getScrollX();
-        final int scrollY = getScrollY();
-        canvas.translate(scrollX, scrollY);
-        mTallyKeycap.draw(canvas, mTallyKeycapBounds, drawnScale,
-                mTallyThemeManager.getIconShape(),
-                getTag() instanceof ItemInfo info && info.isInHotseat(), mForceHideDot);
-        canvas.translate(-scrollX, -scrollY);
-        float nextScale = mTallyKeycap.advance();
-        if (nextScale != drawnScale) {
-            // Invalidates this view: the next frame draws the icon at the new scale.
-            FastBitmapDrawable.SCALE.set(mIcon, nextScale);
-        } else if (mTallyKeycap.isMoving()) {
-            postInvalidateOnAnimation();
-        }
-    }
-
     @Override
     protected void drawableStateChanged() {
         super.drawableStateChanged();
-        if (mTallyKeycap != null) {
-            boolean pressed = false;
-            for (int state : getDrawableState()) {
-                if (state == android.R.attr.state_pressed) {
-                    pressed = true;
-                    break;
-                }
-            }
-            if (mTallyKeycap.setPressed(pressed)) {
-                invalidate();
-            }
+        if (mTallyKeycap != null
+                && TallyKeycapDrawing.setPressed(mTallyKeycap, getDrawableState())) {
+            invalidate();
         }
     }
 
