@@ -39,4 +39,7 @@
 
     </LinearLayout>
 
+    <!-- Tally: "Still running · Stop", under the action keys. -->
+    <include layout="@layout/tally_recents_still_running" />
+
 </com.android.quickstep.views.OverviewActionsView>
