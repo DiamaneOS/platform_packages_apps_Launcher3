@@ -35,9 +35,11 @@ import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.BaseIconFactory.IconOptions
 import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.IconCache
+import com.android.launcher3.icons.SourceHint
 import com.android.launcher3.icons.cache.AppInfoCachingLogic
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.util.CancellableTask
+import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.SimpleThreadFactory
@@ -127,7 +129,7 @@ constructor(
             val entry =
                 getBitmapInfoCacheEntry(task)
                     .apply {
-                        task.icon = bitmapInfo.newIcon(context)
+                        task.icon = bitmapInfo.newTaskIcon(context)
                         task.titleDescription = contentDescription
                         task.title = title
                     }
@@ -160,7 +162,7 @@ constructor(
             bitmapInfo,
             title,
             contentDescription ->
-            val icon = bitmapInfo.newIcon(context)
+            val icon = bitmapInfo.newTaskIcon(context)
             task.icon = icon
             callback.onTaskIconReceived(icon, title, contentDescription)
         }
@@ -332,7 +334,16 @@ constructor(
             return ic.iconFactory.use {
                 it.createBadgedIconBitmap(
                     icon.toDrawable(context.resources),
-                    IconOptions().setUser(userInfo).setWrapperBackgroundColor(desc.primaryColor),
+                    IconOptions()
+                        .setUser(userInfo)
+                        .setExtractedColor(0)
+                        .setWrapperBackgroundColor(desc.primaryColor)
+                        // DiamaneOS Tally: the task's app, for icon styles that go by app (Colour).
+                        .setSourceHint(
+                            key.component?.let {
+                                SourceHint(ComponentKey(it, user), appInfoCachingLogic)
+                            }
+                        ),
                 )
             }
         }
@@ -371,7 +382,7 @@ constructor(
         val title: String = "",
     ) {
         fun toTaskCacheEntry(context: Context): TaskCacheEntry {
-            return TaskCacheEntry(bitmapInfo.newIcon(context), contentDescription, title)
+            return TaskCacheEntry(bitmapInfo.newTaskIcon(context), contentDescription, title)
         }
     }
 
@@ -406,3 +417,11 @@ constructor(
             )
     }
 }
+
+/**
+ * DiamaneOS Tally: a task's icon follows the icon style as the app's key does on Home and in All
+ * apps, so Recents' app chip shows the Minimal style's themed icon while it is chosen (the plain
+ * icon where the style gives it none).
+ */
+private fun BitmapInfo.newTaskIcon(context: Context): Drawable =
+    newIcon(context, BitmapInfo.FLAG_THEMED)
