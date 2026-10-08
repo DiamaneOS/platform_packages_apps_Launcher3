@@ -38,6 +38,7 @@ import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiValueAlpha;
 import com.android.launcher3.util.NavigationMode;
 import com.android.quickstep.TaskOverlayFactory.OverlayUICallbacks;
+import com.android.quickstep.tally.TallyStillRunningView;
 import com.android.quickstep.util.LayoutUtils;
 import com.android.quickstep.util.RecentsOrientedState;
 
@@ -126,6 +127,9 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
+    /** Tally: the "Still running · Stop" row under the action keys, if this layout has one. */
+    @Nullable
+    private TallyStillRunningView mStillRunning;
 
     @ActionsHiddenFlags
     private int mHiddenFlags;
@@ -160,8 +164,21 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // These will take up the same space on the screen and alternate visibility as needed.
         // Currently, the only grouped task action is "save app pairs".
         mActionButtons = findViewById(R.id.action_buttons);
-        // Initialize a list to hold alphas for mActionButtons and any group action buttons.
-        mMultiValueAlpha = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
+        mStillRunning = findViewById(R.id.tally_still_running);
+        // Initialize a list to hold alphas for mActionButtons and mirror followed channels to mStillRunning.
+        mMultiValueAlpha = new MultiValueAlpha(mActionButtons, NUM_ALPHAS) {
+            @Override
+            protected void apply(float value) {
+                super.apply(value);
+                if (mStillRunning != null) {
+                    for (int i = 0; i < NUM_ALPHAS; i++) {
+                        if (stillRunningFollowsAlpha(i)) {
+                            mStillRunning.setActionsAlpha(i, get(i).getValue());
+                        }
+                    }
+                }
+            }
+        };
         mMultiValueAlpha.setUpdateVisibility(true);
 
         // The screenshot button is implemented as a Button in launcher3 and NexusLauncher, but is
@@ -212,6 +229,17 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
         boolean isHidden = mHiddenFlags != 0;
         mMultiValueAlpha.get(INDEX_HIDDEN_FLAGS_ALPHA).setValue(isHidden ? 0 : 1);
+        if (mStillRunning != null) {
+            // Tally: the Still running row is not about a card, so Recents without cards (the
+            // last one swiped away) keeps it. The other reasons hide it with the action keys.
+            mStillRunning.setActionsAlpha(INDEX_HIDDEN_FLAGS_ALPHA,
+                    hidesStillRunning(mHiddenFlags) ? 0 : 1);
+        }
+    }
+
+    /** Tally: whether these hidden flags hide the Still running row: all but no cards do. */
+    public static boolean hidesStillRunning(@ActionsHiddenFlags int hiddenFlags) {
+        return (hiddenFlags & ~HIDDEN_NO_TASKS) != 0;
     }
 
     /**
@@ -230,6 +258,11 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
         boolean isEnabled = (mDisabledFlags & ~DISABLED_ROTATED) == 0;
         LayoutUtils.setViewEnabled(this, isEnabled);
+        if (mStillRunning != null) {
+            // Tally: the Still running row is not about the task in front, so what disables the
+            // action keys (scrolling, a task without a thumbnail) leaves its Stop key alone.
+            LayoutUtils.setViewEnabled(mStillRunning, true);
+        }
     }
 
     /**
@@ -283,6 +316,21 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     /** Updates vertical margins for different navigation mode or configuration changes. */
     public void updateVerticalMargin(NavigationMode mode) {
         updateActionBarPosition(mActionButtons);
+        if (mStillRunning != null && mDp != null) {
+            // Tally: the Still running row sits right under the action keys.
+            mStillRunning.setTopMargin(mDp.getOverviewProfile().getActionsTopMarginPx()
+                    + mDp.getOverviewProfile().getActionsHeight());
+        }
+    }
+
+    /**
+     * Tally: whether the Still running row fades with this alpha of the action keys. It follows
+     * all of them but the ones about the action keys alone: scrolling to Clear all or a split pair
+     * in front. The hidden flags it gets from {@link #updateHiddenFlags}, without no cards.
+     */
+    private static boolean stillRunningFollowsAlpha(int index) {
+        return index != INDEX_SCROLL_ALPHA && index != INDEX_GROUPED_ALPHA
+                && index != INDEX_HIDDEN_FLAGS_ALPHA;
     }
 
     /** Positions actions buttons according to device settings and insets. */
