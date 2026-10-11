@@ -53,6 +53,9 @@
     <uses-permission android:name="android.permission.GET_ROLE_HOLDERS" />
     <uses-permission android:name="android.permission.OBSERVE_ROLE_HOLDERS" />
     <uses-permission android:name="android.permission.LAUNCH_DEFAULT_SEARCH_ENGINE_SETTINGS"/>
+    <!-- DiamaneOS Tally: Home's search reads Settings pages from Settings search's index and opens
+         them (SettingsIntelligence's signature permission, as Launcher is signed with the same key). -->
+    <uses-permission android:name="de.diamaneos.permission.QUERY_SETTINGS_SEARCH" />
 
     <permission
         android:name="${applicationId}.permission.GRID_CONTROL"
