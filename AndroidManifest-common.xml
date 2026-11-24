@@ -57,6 +57,9 @@
          them (SettingsIntelligence's signature permission, as Launcher is signed with the same key). -->
     <uses-permission android:name="de.diamaneos.permission.QUERY_SETTINGS_SEARCH" />
 
+    <!-- DiamaneOS: app images in widgets are decoded in the protected VM by the decode service. -->
+    <uses-permission android:name="de.diamaneos.sanitizer.permission.DECODE" />
+
     <permission
         android:name="${applicationId}.permission.GRID_CONTROL"
         android:knownCerts="@array/grid_control_known_signers"
