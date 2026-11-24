@@ -55,7 +55,6 @@ import androidx.annotation.VisibleForTesting;
 
 import com.android.launcher3.R;
 import com.android.launcher3.anim.PendingAnimation;
-import com.android.launcher3.icons.IconProvider;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.taskbar.TaskbarInteractor;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
@@ -197,20 +196,10 @@ public class SplitFromRunningTaskController {
         }
 
         mTaskInfo = taskInfo;
-        PackageManager pm = mContext.getPackageManager();
-        IconProvider provider = new IconProvider(mContext);
         int displayId = ExternalDisplaysKt.getSafeDisplayId(taskInfo);
 
-        ComponentName activityToLoad = mTaskInfo.realActivity != null
-                ? mTaskInfo.realActivity : mTaskInfo.baseActivity;
-
-        try {
-            mAppIcon = provider.getIcon(pm.getActivityInfo(activityToLoad,
-                    PackageManager.ComponentInfoFlags.of(0)));
-        } catch (PackageManager.NameNotFoundException e) {
-            final String packageName = activityToLoad.getPackageName();
-            Log.w(TAG, "Package not found: " + packageName, e);
-        }
+        // DiamaneOS: use the task user and clear the old icon when resolution fails.
+        mAppIcon = TaskIcons.load(mContext, taskInfo);
 
         final SplitFromRunningTaskAnimator animation = new SplitFromRunningTaskAnimator(
                 splitPosition, taskBounds, logEvent);
