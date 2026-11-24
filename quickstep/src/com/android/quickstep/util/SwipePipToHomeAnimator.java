@@ -39,7 +39,6 @@ import androidx.annotation.Nullable;
 import com.android.internal.jank.Cuj;
 import com.android.internal.jank.InteractionJankMonitor;
 import com.android.launcher3.anim.AnimationSuccessListener;
-import com.android.launcher3.icons.IconProvider;
 import com.android.quickstep.TaskAnimationManager;
 import com.android.systemui.shared.pip.PipSurfaceTransactionHelper;
 import com.android.wm.shell.Flags;
@@ -185,14 +184,16 @@ public class SwipePipToHomeAnimator extends RectFSpringAnim {
         if (sourceRectHint.isEmpty()) {
             mSourceRectHint.set(
                     getEnterPipWithOverlaySrcRectHint(appBounds, aspectRatio.floatValue()));
+            // DiamaneOS: the app's own icon through the package manager (from its clean copy, the default
+            // icon while it has none), as the animation showed it before, unthemed.
             if (Flags.optimizePipAppIconOverlay()) {
                 mPipContentOverlay = new OptimizedPipAppIconOverlay.PipAppIconBoundsOverlay(
                         view.getContext(), mAppBounds, mDestinationBounds,
-                        new IconProvider(context).getIcon(mActivityInfo), appIconSizePx);
+                        mActivityInfo.loadIcon(context.getPackageManager()), appIconSizePx);
             } else {
                 mPipContentOverlay = new PipContentOverlay.PipAppIconOverlay(view.getContext(),
                         mAppBounds, mDestinationBounds,
-                        new IconProvider(context).getIcon(mActivityInfo), appIconSizePx);
+                        mActivityInfo.loadIcon(context.getPackageManager()), appIconSizePx);
             }
             final SurfaceControl.Transaction tx = new SurfaceControl.Transaction();
             mPipContentOverlay.attach(tx, mLeash);
