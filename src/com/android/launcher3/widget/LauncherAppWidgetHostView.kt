@@ -68,8 +68,9 @@ import com.android.launcher3.widget.util.WidgetAnimations
 import javax.inject.Inject
 
 /** {@inheritDoc} */
-open class LauncherAppWidgetHostView(context: Context) :
-    AppWidgetHostView(context),
+open class LauncherAppWidgetHostView
+private constructor(context: Context, private val imageCheck: WidgetImageCheck) :
+    AppWidgetHostView(imageCheck.context()),
     TouchCompleteListener,
     OnLongClickListener,
     UpdateDeferrableView,
@@ -77,6 +78,14 @@ open class LauncherAppWidgetHostView(context: Context) :
     CustomTouchDelegate,
     DraggableView,
     Reorderable {
+
+    constructor(context: Context) : this(context, WidgetImageCheck.create(context))
+
+    // DiamaneOS: the app's views are shown as a copy checked on an image thread (WidgetImageCheck).
+    // The latest update is retained for rechecking after detach, including a delivered placeholder.
+    private var uncheckedViews: RemoteViews? = null
+    private var checkDropped = false
+    private var imageGeneration: Long = 0
 
     @JvmField
     protected val activityContext: ActivityContext = ActivityContext.lookupContext(context)
@@ -159,6 +168,10 @@ open class LauncherAppWidgetHostView(context: Context) :
     }
 
     override fun setAppWidget(appWidgetId: Int, info: AppWidgetProviderInfo?) {
+        // DiamaneOS: images are checked for the app the system's provider info names.
+        imageGeneration++
+        uncheckedViews = null
+        imageCheck.setApp(info)
         // Prevent default padding being set on the view based on provider info. Launcher manages
         // its own widget spacing
         disableSetPadding = true
@@ -181,7 +194,34 @@ open class LauncherAppWidgetHostView(context: Context) :
         reapplyOnResumeUpdates = isDeferringUpdates()
         if (reapplyOnResumeUpdates) return
 
-        super.updateAppWidget(remoteViews)
+        // DiamaneOS: shown once checked, or as the error view when it cannot be checked.
+        showChecked(remoteViews)
+    }
+
+    // DiamaneOS: checks remoteViews on an image thread, then applies the checked copy. A newer update drops it.
+    private fun showChecked(remoteViews: RemoteViews?) {
+        val generation = ++imageGeneration
+        checkDropped = false
+        if (remoteViews == null) {
+            uncheckedViews = null
+            imageCheck.cancel()
+            applyChecked(null)
+            return
+        }
+        uncheckedViews = remoteViews
+        imageCheck.prepare(remoteViews, context.mainExecutor) { checked ->
+            if (generation != imageGeneration) return@prepare
+            // DiamaneOS: keep the raw update when detach cancels its missing-image recovery.
+            if (isDeferringUpdates()) {
+                reapplyOnResumeUpdates = true
+                return@prepare
+            }
+            applyChecked(checked ?: RemoteViews(context.packageName, 0))
+        }
+    }
+
+    private fun applyChecked(checked: RemoteViews?) {
+        super.updateAppWidget(checked)
 
         // The provider info or the views might have changed.
         checkIfAutoAdvance()
@@ -297,6 +337,10 @@ open class LauncherAppWidgetHostView(context: Context) :
         super.onAttachedToWindow()
         mIsAttachedToWindow = true
         checkIfAutoAdvance()
+        // DiamaneOS: an update whose check a detach dropped is checked now.
+        if (checkDropped && uncheckedViews != null) {
+            showChecked(uncheckedViews)
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -307,6 +351,12 @@ open class LauncherAppWidgetHostView(context: Context) :
         mIsAttachedToWindow = false
         checkIfAutoAdvance()
         widgetTransitionAnimation?.cancel()
+        // DiamaneOS: a detached view keeps no image thread busy.
+        imageGeneration++
+        imageCheck.cancel()
+        if (uncheckedViews != null) {
+            checkDropped = true
+        }
     }
 
     override fun cancelLongPress() {
