@@ -167,7 +167,7 @@ class TallySearchSlot(context: Context) :
     }
 
     override fun draw(canvas: Canvas) {
-        if (removed || lifted) return
+        if (removed || lifted || width <= 0 || height <= 0) return
         super.draw(canvas)
     }
 

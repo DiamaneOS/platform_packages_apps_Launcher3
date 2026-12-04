@@ -368,11 +368,10 @@ public class SettingsActivity extends FragmentActivity
                             .bindWidgetReconfigureOption(activity, preference);
                     return true;
                 }
-                case KEY_SHOW_QSB_ON_HOMESCREEN: {
-                    return Flags.enableFixedQsbAtBottom();
-                }
+                case KEY_SHOW_QSB_ON_HOMESCREEN:
                 case HOME_SEARCH_BAR_SETTINGS:
-                    return Flags.enableFixedQsbAtBottom();
+                    // DiamaneOS Tally: TallyHomeItem.SEARCH_KEY controls Home's search slot.
+                    return Flags.enableFixedQsbAtBottom() && !TallyHomeItem.inSettings(getContext());
                 // DiamaneOS Tally: Home's tallies band and search slot, where Tally lays Home out.
                 case TallyHomeItem.TALLIES_KEY:
                 case TallyHomeItem.SEARCH_KEY:
